@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = 'v1.0.25';
+  const APP_VERSION = 'v1.0.28';
   const STORAGE_KEY = 'qing_ledger_state_v1';
 
   const LEDGER_COLORS = [
@@ -55,6 +55,7 @@
       defaultPersonalLedgerAdded: true,
       categoryStickersV1Migrated: true,
       defaultBonusIncomeAdded: true,
+      defaultOtherCategoriesAdded: true,
       activeLedgerId: 'ledger_default',
       activeYear: now.getFullYear(),
       activeMonth: now.getMonth() + 1,
@@ -79,11 +80,13 @@
           { id: 'cat_exp_food', name: '餐食', color: '#F59E0B', stickers: [...DEFAULT_CATEGORY_STICKERS.cat_exp_food] },
           { id: 'cat_exp_shop', name: '購物', color: '#9333EA', stickers: [] },
           { id: 'cat_exp_med', name: '醫療', color: '#DC2626', stickers: [] },
-          { id: 'cat_exp_trans', name: '交通', color: '#2563EB', stickers: [...DEFAULT_CATEGORY_STICKERS.cat_exp_trans] }
+          { id: 'cat_exp_trans', name: '交通', color: '#2563EB', stickers: [...DEFAULT_CATEGORY_STICKERS.cat_exp_trans] },
+          { id: 'cat_exp_other', name: '其他', color: '#64748B', stickers: [] }
         ],
         income: [
           { id: 'cat_inc_salary', name: '薪水', color: '#E11D48', stickers: [] },
-          { id: 'cat_inc_bonus', name: '獎金', color: '#F59E0B', stickers: [] }
+          { id: 'cat_inc_bonus', name: '獎金', color: '#F59E0B', stickers: [] },
+          { id: 'cat_inc_other', name: '其他', color: '#64748B', stickers: [] }
         ]
       },
       records: []
@@ -244,7 +247,8 @@
         colorPaletteV3Migrated: Boolean(parsed.colorPaletteV3Migrated),
         defaultPersonalLedgerAdded: Boolean(parsed.defaultPersonalLedgerAdded),
         categoryStickersV1Migrated: Boolean(parsed.categoryStickersV1Migrated),
-        defaultBonusIncomeAdded: Boolean(parsed.defaultBonusIncomeAdded)
+        defaultBonusIncomeAdded: Boolean(parsed.defaultBonusIncomeAdded),
+        defaultOtherCategoriesAdded: Boolean(parsed.defaultOtherCategoriesAdded)
       };
 
       let shouldPersistMigration = false;
@@ -307,6 +311,28 @@
           });
         }
         merged.defaultBonusIncomeAdded = true;
+        shouldPersistMigration = true;
+      }
+
+      // Add default "其他" category at the end of both expense & income once
+      if (!merged.defaultOtherCategoriesAdded) {
+        if (!merged.categories.expense.some((c) => c.name === '其他')) {
+          merged.categories.expense.push({
+            id: 'cat_exp_other',
+            name: '其他',
+            color: '#64748B',
+            stickers: []
+          });
+        }
+        if (!merged.categories.income.some((c) => c.name === '其他')) {
+          merged.categories.income.push({
+            id: 'cat_inc_other',
+            name: '其他',
+            color: '#64748B',
+            stickers: []
+          });
+        }
+        merged.defaultOtherCategoriesAdded = true;
         shouldPersistMigration = true;
       }
 
@@ -643,12 +669,14 @@
             name: cat.name,
             color: cat.color,
             amount: 0,
-            count: 0
+            count: 0,
+            records: []
           });
         }
         const entry = statsMap.get(key);
         entry.amount += share;
         entry.count += 1;
+        entry.records.push({ rec, share });
       }
     }
 
@@ -723,27 +751,63 @@
       dom.donutCenterSub.textContent = `共 ${records.length} 筆`;
     }
 
-    // Breakdown list
+    // Breakdown list (clicking a category expands its records grouped by date)
+    const sign = isExpense ? '-' : '+';
+    const amtClass = isExpense ? 'expense' : 'income';
+
     const listHtml = stats.map((item) => {
       const pct = (item.amount / sumForPct) * 100;
       const isActive = ui.selectedChartCatKey === item.key;
+
+      let detailsHtml = '';
+      if (isActive && item.records.length > 0) {
+        const sortedEntries = [...item.records].sort((a, b) =>
+          b.rec.dateTime > a.rec.dateTime
+            ? 1
+            : b.rec.dateTime < a.rec.dateTime
+              ? -1
+              : b.rec.createdAt.localeCompare(a.rec.createdAt)
+        );
+        const rowsHtml = sortedEntries.map(({ rec, share }) => {
+          const { month, day, time } = parseDateTimeParts(rec.dateTime);
+          const dateTimeLabel = `${month}/${day} ${time}`;
+          return `
+            <button type="button" class="bd-record-row" data-record-id="${escapeHtml(rec.id)}">
+              <div class="bd-record-left">
+                <span class="bd-record-time">${escapeHtml(dateTimeLabel)}</span>
+                ${rec.note ? `<span class="bd-record-note">${escapeHtml(rec.note)}</span>` : ''}
+              </div>
+              <span class="bd-record-amt ${amtClass}">${sign}${formatMoney(share)}</span>
+            </button>
+          `;
+        }).join('');
+
+        detailsHtml = `<div class="breakdown-details">${rowsHtml}</div>`;
+      }
+
       return `
-        <button type="button" class="breakdown-item ${isActive ? 'active' : ''}" data-chart-key="${escapeHtml(item.key)}">
-          <div class="breakdown-top">
-            <div class="breakdown-name-wrap">
-              <span class="breakdown-dot" style="background:${escapeHtml(item.color)}"></span>
-              <span>${escapeHtml(item.name)}</span>
-              <span class="breakdown-count">${item.count}筆</span>
+        <div class="breakdown-group ${isActive ? 'expanded' : ''}">
+          <button type="button" class="breakdown-item ${isActive ? 'active' : ''}" data-chart-key="${escapeHtml(item.key)}" aria-expanded="${isActive}">
+            <div class="breakdown-top">
+              <div class="breakdown-name-wrap">
+                <span class="breakdown-dot" style="background:${escapeHtml(item.color)}"></span>
+                <span>${escapeHtml(item.name)}</span>
+                <span class="breakdown-count">${item.count}筆</span>
+              </div>
+              <div class="breakdown-vals">
+                <span class="breakdown-pct">${pct.toFixed(1)}%</span>
+                <span class="breakdown-amt">${formatMoney(item.amount)}</span>
+                <svg class="breakdown-chevron" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="M5.5 7.5L10 12L14.5 7.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
             </div>
-            <div class="breakdown-vals">
-              <span class="breakdown-pct">${pct.toFixed(1)}%</span>
-              <span class="breakdown-amt">${formatMoney(item.amount)}</span>
+            <div class="breakdown-bar-bg">
+              <div class="breakdown-bar-fill" style="width:${Math.max(2, pct).toFixed(1)}%; background:${escapeHtml(item.color)}"></div>
             </div>
-          </div>
-          <div class="breakdown-bar-bg">
-            <div class="breakdown-bar-fill" style="width:${Math.max(2, pct).toFixed(1)}%; background:${escapeHtml(item.color)}"></div>
-          </div>
-        </button>
+          </button>
+          ${detailsHtml}
+        </div>
       `;
     }).join('');
 
@@ -1705,7 +1769,14 @@
       renderChartView();
     };
     dom.donutSvg.addEventListener('click', handleChartHighlight);
-    dom.chartBreakdownList.addEventListener('click', handleChartHighlight);
+    dom.chartBreakdownList.addEventListener('click', (e) => {
+      const recBtn = e.target.closest('[data-record-id]');
+      if (recBtn) {
+        openRecordModal(recBtn.dataset.recordId);
+        return;
+      }
+      handleChartHighlight(e);
+    });
 
     // Record Form events
     dom.amountInputWrap.addEventListener('click', () => {
@@ -2192,8 +2263,25 @@
     }
   }
 
+  // Prevent mobile two-finger pinch zoom & unintended page movement
+  function initMobileGestureGuard() {
+    const blockGesture = (e) => e.preventDefault();
+    document.addEventListener('gesturestart', blockGesture, { passive: false });
+    document.addEventListener('gesturechange', blockGesture, { passive: false });
+    document.addEventListener('gestureend', blockGesture, { passive: false });
+
+    const blockMultiTouch = (e) => {
+      if (e.touches && e.touches.length > 1) {
+        e.preventDefault();
+      }
+    };
+    document.addEventListener('touchstart', blockMultiTouch, { passive: false });
+    document.addEventListener('touchmove', blockMultiTouch, { passive: false });
+  }
+
   // Init
   bindEvents();
   renderAll();
   initOfflineSupport();
+  initMobileGestureGuard();
 })();
