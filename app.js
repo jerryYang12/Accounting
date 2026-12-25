@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = 'v1.0.22';
+  const APP_VERSION = 'v1.0.25';
   const STORAGE_KEY = 'qing_ledger_state_v1';
 
   const LEDGER_COLORS = [
@@ -386,9 +386,9 @@
     const yest = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
     const yestKey = `${yest.getFullYear()}-${pad2(yest.getMonth() + 1)}-${pad2(yest.getDate())}`;
 
-    const base = `${m}月${d}日 (${weekday})`;
-    if (dateKey === todayKey) return `今天 · ${base}`;
-    if (dateKey === yestKey) return `昨天 · ${base}`;
+    const base = `${m}/${d}(${weekday})`;
+    if (dateKey === todayKey) return `今天 ${base}`;
+    if (dateKey === yestKey) return `昨天 ${base}`;
     return base;
   }
 
@@ -553,8 +553,8 @@
       const isCollapsed = ui.collapsedDays.has(collapseKey);
 
       const subParts = [];
-      if (dayExp > 0) subParts.push(`<span class="day-sub-exp">支 ${formatMoney(dayExp)}</span>`);
-      if (dayInc > 0) subParts.push(`<span class="day-sub-inc">收 ${formatMoney(dayInc)}</span>`);
+      if (dayExp > 0) subParts.push(`<span class="day-sub-exp">${formatMoney(dayExp)}</span>`);
+      if (dayInc > 0) subParts.push(`<span class="day-sub-inc">${formatMoney(dayInc)}</span>`);
 
       const itemsHtml = items.map((rec) => {
         const cats = resolveRecordCategories(rec);
@@ -1529,23 +1529,32 @@
       showToast('目前為離線模式，請連網後再檢查更新');
       return;
     }
-    if (!('serviceWorker' in navigator)) {
-      showToast(`目前版本為 ${APP_VERSION}`);
-      return;
-    }
+    showToast('正在檢查最新版本...');
     try {
-      const reg = await navigator.serviceWorker.getRegistration();
-      if (!reg) {
-        showToast(`目前版本為 ${APP_VERSION}`);
+      // Bypass browser & SW caches by fetching app.js with timestamp + no-store
+      const res = await fetch(`./app.js?ts=${Date.now()}`, { cache: 'no-store' });
+      const text = res.ok ? await res.text() : '';
+      const match = text.match(/const\s+APP_VERSION\s*=\s*['"]([^'"]+)['"]/);
+      const remoteVersion = match ? match[1] : null;
+
+      if ('serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg) {
+          await reg.update().catch(() => {});
+        }
+      }
+
+      if (remoteVersion && remoteVersion !== APP_VERSION) {
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((k) => caches.delete(k)));
+        }
+        showToast(`發現新版本 ${remoteVersion}，正在更新...`);
+        setTimeout(() => window.location.reload(), 500);
         return;
       }
-      await reg.update();
-      if (reg.waiting || reg.installing) {
-        showToast('偵測到新版本，正在更新...');
-        setTimeout(() => window.location.reload(), 800);
-      } else {
-        showToast(`已是最新版本 (${APP_VERSION})`);
-      }
+
+      showToast(`目前已是最新版本 (${APP_VERSION})`);
     } catch (_) {
       showToast('檢查更新失敗，請稍後再試');
     }
@@ -2169,9 +2178,11 @@
     // Register Service Worker for offline caching (requires http/https)
     if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch((err) => {
-          console.warn('Service Worker registration failed:', err);
-        });
+        navigator.serviceWorker
+          .register('./sw.js', { scope: './', updateViaCache: 'none' })
+          .catch((err) => {
+            console.warn('Service Worker registration failed:', err);
+          });
       });
     }
 
