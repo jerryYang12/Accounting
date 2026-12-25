@@ -4,8 +4,8 @@
   const STORAGE_KEY = 'qing_ledger_state_v1';
 
   const LEDGER_COLORS = [
-    '#0D9488', '#2563EB', '#EA580C', '#9333EA',
-    '#E11D48', '#059669', '#D97706', '#4F46E5'
+    '#0D9488', '#2563EB', '#4F46E5', '#7C3AED',
+    '#DB2777', '#D97706', '#059669', '#334155'
   ];
 
   const CATEGORY_PALETTE = [
@@ -169,6 +169,8 @@
     ledgerListContainer: document.getElementById('ledgerListContainer'),
     addLedgerForm: document.getElementById('addLedgerForm'),
     inputNewLedgerName: document.getElementById('inputNewLedgerName'),
+    inputNewLedgerColor: document.getElementById('inputNewLedgerColor'),
+    newLedgerColorWrap: document.getElementById('newLedgerColorWrap'),
 
     // Category modal
     categoryModal: document.getElementById('categoryModal'),
@@ -192,7 +194,9 @@
     btnExportJson: document.getElementById('btnExportJson'),
     inputImportJson: document.getElementById('inputImportJson'),
 
-    offlineBanner: document.getElementById('offlineBanner'),
+    btnOfflineStatus: document.getElementById('btnOfflineStatus'),
+    iconOnline: document.getElementById('iconOnline'),
+    iconOffline: document.getElementById('iconOffline'),
     toast: document.getElementById('toast')
   };
 
@@ -376,11 +380,43 @@
     return base;
   }
 
+  function hexToRgb(hex) {
+    if (!hex || !hex.startsWith('#') || hex.length !== 7) {
+      return { r: 13, g: 148, b: 136 };
+    }
+    return {
+      r: parseInt(hex.slice(1, 3), 16),
+      g: parseInt(hex.slice(3, 5), 16),
+      b: parseInt(hex.slice(5, 7), 16)
+    };
+  }
+
+  function mixHex(hex, targetHex, weight) {
+    const a = hexToRgb(hex);
+    const b = hexToRgb(targetHex);
+    const mix = (x, y) => Math.round(x * (1 - weight) + y * weight);
+    const toHex = (n) => Math.max(0, Math.min(255, n)).toString(16).padStart(2, '0');
+    return `#${toHex(mix(a.r, b.r))}${toHex(mix(a.g, b.g))}${toHex(mix(a.b, b.b))}`;
+  }
+
+  function applyLedgerTheme(hex) {
+    const color = /^#[0-9a-fA-F]{6}$/.test(String(hex || '')) ? hex : '#0D9488';
+    const { r, g, b } = hexToRgb(color);
+    const root = document.documentElement;
+    root.style.setProperty('--accent', color);
+    root.style.setProperty('--accent-dark', mixHex(color, '#000000', 0.16));
+    root.style.setProperty('--accent-light', mixHex(color, '#FFFFFF', 0.14));
+    root.style.setProperty('--accent-soft', mixHex(color, '#FFFFFF', 0.92));
+    root.style.setProperty('--accent-tint', mixHex(color, '#FFFFFF', 0.78));
+    root.style.setProperty('--accent-shadow', `rgba(${r}, ${g}, ${b}, 0.18)`);
+    root.style.setProperty('--shadow-fab', `0 8px 20px rgba(${r}, ${g}, ${b}, 0.34)`);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute('content', color);
+  }
+
   function hexToSoftBg(hex) {
     if (!hex || !hex.startsWith('#') || hex.length !== 7) return '#F0FDFA';
-    const r = parseInt(hex.slice(1, 3), 16);
-    const g = parseInt(hex.slice(3, 5), 16);
-    const b = parseInt(hex.slice(5, 7), 16);
+    const { r, g, b } = hexToRgb(hex);
     return `rgba(${r}, ${g}, ${b}, 0.12)`;
   }
 
@@ -444,6 +480,7 @@
 
   function renderHeader() {
     const ledger = getActiveLedger();
+    applyLedgerTheme(ledger.color);
     dom.currentLedgerName.textContent = ledger.name;
     dom.currentMonthLabel.textContent = `${state.activeYear}年 ${state.activeMonth}月`;
   }
@@ -902,10 +939,22 @@
   }
 
   // --- Ledger Manager Modal ---
+  function getNextSuggestedLedgerColor() {
+    const used = new Set(state.ledgers.map((l) => String(l.color || '').toUpperCase()));
+    return LEDGER_COLORS.find((c) => !used.has(c.toUpperCase()))
+      || LEDGER_COLORS[state.ledgers.length % LEDGER_COLORS.length];
+  }
+
+  function setNewLedgerColor(hex) {
+    dom.inputNewLedgerColor.value = hex;
+    dom.newLedgerColorWrap.style.background = hex;
+  }
+
   function openLedgerModal() {
     ui.renamingLedgerId = null;
     renderLedgerList();
     dom.inputNewLedgerName.value = '';
+    setNewLedgerColor(getNextSuggestedLedgerColor());
     openModal(dom.ledgerModal);
   }
 
@@ -913,20 +962,39 @@
     dom.ledgerListContainer.innerHTML = state.ledgers.map((ledger) => {
       const isActive = ledger.id === state.activeLedgerId;
       const count = state.records.filter((r) => r.ledgerId === ledger.id).length;
+      const currentColor = ledger.color || '#0D9488';
 
       if (ui.renamingLedgerId === ledger.id) {
+        const swatchesHtml = LEDGER_COLORS.map((hex) => `
+          <button
+            type="button"
+            class="color-swatch-btn ${hex.toUpperCase() === currentColor.toUpperCase() ? 'active' : ''}"
+            style="background:${hex}"
+            data-pick-ledger-color="${hex}"
+            aria-label="選擇帳本色系 ${hex}"
+          ></button>
+        `).join('');
+
         return `
-          <div class="manage-row active">
-            <input
-              type="text"
-              class="inline-rename-input"
-              id="renameLedgerInput"
-              value="${escapeHtml(ledger.name)}"
-              maxlength="20"
-            />
-            <div class="manage-row-actions">
-              <button type="button" class="row-action-btn" data-save-rename-ledger="${escapeHtml(ledger.id)}">儲存</button>
-              <button type="button" class="row-action-btn" data-cancel-rename-ledger="1">取消</button>
+          <div class="manage-row active editing-cat">
+            <div class="edit-cat-top">
+              <label id="renameLedgerColorWrap" class="color-dot-picker" style="background:${escapeHtml(currentColor)}" title="自訂帳本色系">
+                <input type="color" id="renameLedgerColor" value="${escapeHtml(currentColor)}" />
+              </label>
+              <input
+                type="text"
+                class="inline-rename-input"
+                id="renameLedgerInput"
+                value="${escapeHtml(ledger.name)}"
+                maxlength="20"
+              />
+              <div class="manage-row-actions">
+                <button type="button" class="row-action-btn" data-save-rename-ledger="${escapeHtml(ledger.id)}">儲存</button>
+                <button type="button" class="row-action-btn" data-cancel-rename-ledger="1">取消</button>
+              </div>
+            </div>
+            <div class="color-swatches" aria-label="推薦色系">
+              ${swatchesHtml}
             </div>
           </div>
         `;
@@ -934,14 +1002,19 @@
 
       return `
         <div class="manage-row ${isActive ? 'active' : ''}">
-          <button type="button" class="manage-row-main" data-select-ledger="${escapeHtml(ledger.id)}">
-            <div>
-              <div class="manage-name">${escapeHtml(ledger.name)} ${isActive ? '✓' : ''}</div>
-              <div class="manage-sub">${count} 筆紀錄</div>
-            </div>
-          </button>
+          <div class="manage-row-main">
+            <label class="color-dot-picker" style="background:${escapeHtml(currentColor)}" title="點擊更換帳本色系" aria-label="更換 ${escapeHtml(ledger.name)} 色系">
+              <input type="color" value="${escapeHtml(currentColor)}" data-quick-color-ledger="${escapeHtml(ledger.id)}" />
+            </label>
+            <button type="button" class="manage-row-main" data-select-ledger="${escapeHtml(ledger.id)}">
+              <div>
+                <div class="manage-name">${escapeHtml(ledger.name)} ${isActive ? '✓' : ''}</div>
+                <div class="manage-sub">${count} 筆紀錄</div>
+              </div>
+            </button>
+          </div>
           <div class="manage-row-actions">
-            <button type="button" class="row-action-btn" data-rename-ledger="${escapeHtml(ledger.id)}">更名</button>
+            <button type="button" class="row-action-btn" data-rename-ledger="${escapeHtml(ledger.id)}">編輯</button>
             ${state.ledgers.length > 1
               ? `<button type="button" class="row-action-btn danger" data-delete-ledger="${escapeHtml(ledger.id)}">刪除</button>`
               : ''}
@@ -962,6 +1035,17 @@
           }
         });
       }
+      const colorInp = document.getElementById('renameLedgerColor');
+      const colorWrap = document.getElementById('renameLedgerColorWrap');
+      if (colorInp && colorWrap) {
+        colorInp.addEventListener('input', () => {
+          const val = colorInp.value;
+          colorWrap.style.background = val;
+          dom.ledgerListContainer.querySelectorAll('[data-pick-ledger-color]').forEach((b) => {
+            b.classList.toggle('active', b.dataset.pickLedgerColor.toUpperCase() === val.toUpperCase());
+          });
+        });
+      }
     }
   }
 
@@ -969,7 +1053,7 @@
     e.preventDefault();
     const name = dom.inputNewLedgerName.value.trim();
     if (!name) return;
-    const color = LEDGER_COLORS[state.ledgers.length % LEDGER_COLORS.length];
+    const color = dom.inputNewLedgerColor.value || getNextSuggestedLedgerColor();
     const newLedger = {
       id: createId('ledger'),
       name,
@@ -980,6 +1064,7 @@
     state.activeLedgerId = newLedger.id;
     ui.selectedChartCatKey = null;
     dom.inputNewLedgerName.value = '';
+    setNewLedgerColor(getNextSuggestedLedgerColor());
     saveState();
     renderLedgerList();
     renderAll();
@@ -1557,8 +1642,48 @@
     dom.btnDeleteRecord.addEventListener('click', handleDeleteRecord);
 
     // Ledger Modal events
+    dom.inputNewLedgerColor.addEventListener('input', () => {
+      dom.newLedgerColorWrap.style.background = dom.inputNewLedgerColor.value;
+    });
+
     dom.addLedgerForm.addEventListener('submit', handleAddLedger);
+
+    // Quick theme color change on existing ledger dot
+    dom.ledgerListContainer.addEventListener('input', (e) => {
+      const colorInput = e.target.closest('[data-quick-color-ledger]');
+      if (!colorInput || !colorInput.parentElement) return;
+      colorInput.parentElement.style.background = colorInput.value;
+      if (colorInput.dataset.quickColorLedger === state.activeLedgerId) {
+        applyLedgerTheme(colorInput.value);
+      }
+    });
+
+    dom.ledgerListContainer.addEventListener('change', (e) => {
+      const colorInput = e.target.closest('[data-quick-color-ledger]');
+      if (!colorInput) return;
+      const id = colorInput.dataset.quickColorLedger;
+      const ledger = state.ledgers.find((l) => l.id === id);
+      if (!ledger) return;
+      ledger.color = colorInput.value;
+      saveState();
+      renderLedgerList();
+      renderAll();
+    });
+
     dom.ledgerListContainer.addEventListener('click', (e) => {
+      const swatchBtn = e.target.closest('[data-pick-ledger-color]');
+      if (swatchBtn) {
+        const hex = swatchBtn.dataset.pickLedgerColor;
+        const colorInp = document.getElementById('renameLedgerColor');
+        const colorWrap = document.getElementById('renameLedgerColorWrap');
+        if (colorInp) colorInp.value = hex;
+        if (colorWrap) colorWrap.style.background = hex;
+        dom.ledgerListContainer.querySelectorAll('[data-pick-ledger-color]').forEach((b) => {
+          b.classList.toggle('active', b === swatchBtn);
+        });
+        return;
+      }
+
       const selectBtn = e.target.closest('[data-select-ledger]');
       if (selectBtn) {
         state.activeLedgerId = selectBtn.dataset.selectLedger;
@@ -1580,10 +1705,15 @@
       if (saveRenameBtn) {
         const id = saveRenameBtn.dataset.saveRenameLedger;
         const inp = document.getElementById('renameLedgerInput');
+        const colorInp = document.getElementById('renameLedgerColor');
         const newName = inp?.value.trim();
+        const newColor = colorInp?.value;
         if (newName) {
           const ledger = state.ledgers.find((l) => l.id === id);
-          if (ledger) ledger.name = newName;
+          if (ledger) {
+            ledger.name = newName;
+            if (newColor) ledger.color = newColor;
+          }
           saveState();
           renderAll();
         }
@@ -1830,9 +1960,27 @@
   // --- Offline & PWA Support ---
   function initOfflineSupport() {
     const syncOnlineStatus = () => {
-      if (!dom.offlineBanner) return;
-      dom.offlineBanner.classList.toggle('hidden', navigator.onLine !== false);
+      if (!dom.btnOfflineStatus) return;
+      const isOnline = navigator.onLine !== false;
+      dom.btnOfflineStatus.classList.toggle('online-btn', isOnline);
+      dom.btnOfflineStatus.classList.toggle('offline-btn', !isOnline);
+      if (dom.iconOnline) dom.iconOnline.classList.toggle('hidden', !isOnline);
+      if (dom.iconOffline) dom.iconOffline.classList.toggle('hidden', isOnline);
+      const label = isOnline ? '目前連線中' : '目前為離線模式';
+      dom.btnOfflineStatus.title = label;
+      dom.btnOfflineStatus.setAttribute('aria-label', label);
     };
+
+    if (dom.btnOfflineStatus) {
+      dom.btnOfflineStatus.addEventListener('click', () => {
+        const isOnline = navigator.onLine !== false;
+        showToast(
+          isOnline
+            ? '目前連線中，資料皆自動儲存在本機'
+            : '目前為離線模式，記帳資料會安全儲存在本機'
+        );
+      });
+    }
 
     window.addEventListener('online', () => {
       syncOnlineStatus();

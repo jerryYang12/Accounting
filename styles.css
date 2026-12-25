@@ -11,8 +11,10 @@
 
   --accent: #0D9488;
   --accent-dark: #0F766E;
+  --accent-light: #14B8A6;
   --accent-soft: #F0FDFA;
   --accent-tint: #CCFBF1;
+  --accent-shadow: rgba(13, 148, 136, 0.18);
 
   --expense: #059669;
   --expense-soft: #ECFDF5;
@@ -179,6 +181,21 @@ button {
   height: 17px;
 }
 
+.icon-btn.online-btn {
+  color: var(--accent);
+}
+
+.icon-btn.offline-btn {
+  background: #FEF3C7;
+  border-color: #FDE68A;
+  color: #B45309;
+}
+
+.icon-btn.offline-btn:hover {
+  color: #92400E;
+  border-color: #FCD34D;
+}
+
 /* Month Bar */
 .month-bar {
   display: flex;
@@ -235,17 +252,6 @@ button {
   color: var(--text-muted);
 }
 
-.offline-banner {
-  margin-top: 8px;
-  padding: 6px 12px;
-  border-radius: var(--radius-sm);
-  background: #FEF3C7;
-  color: #92400E;
-  font-size: 13px;
-  font-weight: 600;
-  text-align: center;
-}
-
 /* Main Area */
 .app-main {
   flex: 1;
@@ -256,12 +262,13 @@ button {
 .summary-card {
   display: flex;
   align-items: center;
-  background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-dark) 100%);
   color: #FFFFFF;
   border-radius: var(--radius-md);
   padding: 10px 8px;
   margin-bottom: 10px;
-  box-shadow: 0 6px 16px rgba(13, 148, 136, 0.16);
+  box-shadow: 0 6px 16px var(--accent-shadow);
+  transition: background 0.25s ease, box-shadow 0.25s ease;
 }
 
 .summary-metric {
@@ -860,7 +867,7 @@ button {
   width: 54px;
   height: 54px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #14B8A6 0%, #0D9488 100%);
+  background: linear-gradient(135deg, var(--accent-light) 0%, var(--accent) 100%);
   color: #FFFFFF;
   display: inline-flex;
   align-items: center;
@@ -868,7 +875,7 @@ button {
   margin-top: -22px;
   box-shadow: var(--shadow-fab);
   border: 3px solid var(--bg-app);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.25s ease;
 }
 
 .fab-add:active {

@@ -26,6 +26,17 @@
         </button>
 
         <div class="header-actions">
+          <button type="button" id="btnOfflineStatus" class="icon-btn online-btn" title="目前連線中" aria-label="目前連線中">
+            <svg id="iconOnline" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M5 12.8a10 10 0 0114 0M8.5 16.3a5 5 0 017 0M2 9.2a14.5 14.5 0 0120 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="12" cy="19.5" r="1.3" fill="currentColor"/>
+            </svg>
+            <svg id="iconOffline" class="hidden" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M2 2l20 20" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+              <path d="M8.5 16.5a5 5 0 016.4-.5M5 12.8a10 10 0 015.2-2.6m4.6.4A10 10 0 0119 12.8M2 9.2a14.5 14.5 0 014.4-2.5m4.2-.8a14.5 14.5 0 0111.4 3.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="12" cy="19.5" r="1.2" fill="currentColor"/>
+            </svg>
+          </button>
           <button type="button" id="btnManageCategories" class="icon-btn" title="管理類別與貼紙" aria-label="管理類別與貼紙">
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path d="M4 7h16M4 12h10M4 17h13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
@@ -59,21 +70,12 @@
           </svg>
         </button>
       </div>
-
-      <div id="offlineBanner" class="offline-banner hidden" role="status">
-        離線模式 · 資料將安全儲存在本機裝置
-      </div>
     </header>
 
     <!-- Main Scrollable Area -->
     <main class="app-main">
       <!-- Monthly Summary Card -->
       <section class="summary-card" aria-label="本月收支總覽">
-        <div class="summary-metric">
-          <span class="metric-label">本月結餘</span>
-          <strong class="metric-value balance" id="summaryBalance">$0</strong>
-        </div>
-        <div class="summary-divider" aria-hidden="true"></div>
         <div class="summary-metric">
           <span class="metric-label">總支出</span>
           <strong class="metric-value expense" id="summaryExpense">$0</strong>
@@ -82,6 +84,11 @@
         <div class="summary-metric">
           <span class="metric-label">總收入</span>
           <strong class="metric-value income" id="summaryIncome">$0</strong>
+        </div>
+        <div class="summary-divider" aria-hidden="true"></div>
+        <div class="summary-metric">
+          <span class="metric-label">本月結餘</span>
+          <strong class="metric-value balance" id="summaryBalance">$0</strong>
         </div>
       </section>
 
@@ -235,7 +242,7 @@
             <label for="inputNote">備註 <span class="hint-inline">(選填)</span></label>
             <button type="button" id="btnEditStickersFromForm" class="text-link-btn">編輯貼紙</button>
           </div>
-          <input id="inputNote" type="text" maxlength="60" autocomplete="off" />
+          <input id="inputNote" type="text" maxlength="60" autocomplete="off" placeholder="輸入備註" />
           <div id="noteStickersContainer" class="note-stickers"></div>
         </div>
 
@@ -261,7 +268,10 @@
       <div id="ledgerListContainer" class="manage-list"></div>
 
       <form id="addLedgerForm" class="inline-add-form">
-        <input id="inputNewLedgerName" type="text" maxlength="20" placeholder="輸入新記帳本名稱（如：旅遊、家庭）" autocomplete="off" />
+        <label id="newLedgerColorWrap" class="color-dot-picker lg" title="選擇帳本色系" aria-label="選擇新記帳本色系">
+          <input id="inputNewLedgerColor" type="color" value="#0D9488" />
+        </label>
+        <input id="inputNewLedgerName" type="text" maxlength="20" placeholder="輸入新記帳本名稱" autocomplete="off" />
         <button type="submit" class="btn-primary-sm">新增</button>
       </form>
     </div>

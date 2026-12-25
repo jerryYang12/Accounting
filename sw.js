@@ -1,4 +1,4 @@
-const CACHE_NAME = 'qing-ledger-cache-v15';
+const CACHE_NAME = 'qing-ledger-cache-v18';
 const CORE_ASSETS = [
   './',
   './index.html',
