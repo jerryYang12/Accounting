@@ -1,6 +1,7 @@
 (() => {
   'use strict';
 
+  const APP_VERSION = 'v1.0.21';
   const STORAGE_KEY = 'qing_ledger_state_v1';
 
   const LEDGER_COLORS = [
@@ -119,6 +120,7 @@
     btnLedgerSwitch: document.getElementById('btnLedgerSwitch'),
     btnManageCategories: document.getElementById('btnManageCategories'),
     btnBackupModal: document.getElementById('btnBackupModal'),
+    btnInfoModal: document.getElementById('btnInfoModal'),
 
     btnPrevMonth: document.getElementById('btnPrevMonth'),
     btnNextMonth: document.getElementById('btnNextMonth'),
@@ -195,6 +197,14 @@
     backupModal: document.getElementById('backupModal'),
     btnExportJson: document.getElementById('btnExportJson'),
     inputImportJson: document.getElementById('inputImportJson'),
+
+    // Info modal
+    infoModal: document.getElementById('infoModal'),
+    infoVersion: document.getElementById('infoVersion'),
+    infoEnv: document.getElementById('infoEnv'),
+    infoOnline: document.getElementById('infoOnline'),
+    infoStats: document.getElementById('infoStats'),
+    btnCheckUpdate: document.getElementById('btnCheckUpdate'),
 
     btnOfflineStatus: document.getElementById('btnOfflineStatus'),
     iconOnline: document.getElementById('iconOnline'),
@@ -1503,6 +1513,44 @@
     reader.readAsText(file);
   }
 
+  function openInfoModal() {
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches
+      || window.navigator.standalone === true;
+    const isOnline = navigator.onLine !== false;
+    dom.infoVersion.textContent = APP_VERSION;
+    dom.infoEnv.textContent = isStandalone ? 'PWA 主畫面模式' : '瀏覽器模式';
+    dom.infoOnline.textContent = isOnline ? '連線中' : '離線模式';
+    dom.infoStats.textContent = `${state.ledgers.length} 本記帳本 · ${state.records.length} 筆紀錄`;
+    openModal(dom.infoModal);
+  }
+
+  async function handleCheckUpdate() {
+    if (navigator.onLine === false) {
+      showToast('目前為離線模式，請連網後再檢查更新');
+      return;
+    }
+    if (!('serviceWorker' in navigator)) {
+      showToast(`目前版本為 ${APP_VERSION}`);
+      return;
+    }
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (!reg) {
+        showToast(`目前版本為 ${APP_VERSION}`);
+        return;
+      }
+      await reg.update();
+      if (reg.waiting || reg.installing) {
+        showToast('偵測到新版本，正在更新...');
+        setTimeout(() => window.location.reload(), 800);
+      } else {
+        showToast(`已是最新版本 (${APP_VERSION})`);
+      }
+    } catch (_) {
+      showToast('檢查更新失敗，請稍後再試');
+    }
+  }
+
   // --- Modal Helpers ---
   function openModal(el) {
     el.classList.remove('hidden');
@@ -1521,6 +1569,7 @@
     dom.btnLedgerSwitch.addEventListener('click', openLedgerModal);
     dom.btnManageCategories.addEventListener('click', () => openCategoryModal('expense'));
     dom.btnBackupModal.addEventListener('click', () => openModal(dom.backupModal));
+    dom.btnInfoModal.addEventListener('click', openInfoModal);
 
     // Month navigation
     dom.btnPrevMonth.addEventListener('click', () => {
@@ -2053,9 +2102,10 @@
       }
     });
 
-    // Backup events
+    // Backup & Info events
     dom.btnExportJson.addEventListener('click', handleExportJson);
     dom.inputImportJson.addEventListener('change', handleImportJson);
+    dom.btnCheckUpdate.addEventListener('click', handleCheckUpdate);
 
     // Close modal buttons & backdrop click
     document.querySelectorAll('[data-close-modal]').forEach((btn) => {

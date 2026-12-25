@@ -123,7 +123,8 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  max-width: 72%;
+  min-width: 0;
+  flex: 0 1 auto;
   padding: 6px 13px;
   background: var(--bg-card);
   border: 1px solid var(--border);
@@ -154,7 +155,8 @@ button {
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  flex-shrink: 0;
 }
 
 .icon-btn {
@@ -1572,6 +1574,40 @@ input[type="text"]:focus {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+/* Info Modal */
+.info-list {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-app);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  margin-bottom: 14px;
+  overflow: hidden;
+}
+
+.info-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--border-light);
+  font-size: 14.5px;
+}
+
+.info-row:first-child {
+  border-top: none;
+}
+
+.info-label {
+  color: var(--text-secondary);
+}
+
+.info-value {
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Toast */
