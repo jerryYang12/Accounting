@@ -200,24 +200,6 @@
           <button type="button" class="type-btn" data-type="income">收入</button>
         </div>
 
-        <!-- Amount -->
-        <div class="form-group amount-group">
-          <label for="inputAmount">金額</label>
-          <div class="amount-input-wrap">
-            <span class="currency-prefix">$</span>
-            <input
-              id="inputAmount"
-              type="number"
-              inputmode="decimal"
-              step="any"
-              min="0"
-              placeholder="0"
-              required
-              autocomplete="off"
-            />
-          </div>
-        </div>
-
         <!-- Date & Time -->
         <div class="form-group">
           <div class="label-row">
@@ -225,6 +207,43 @@
             <button type="button" id="btnSetNow" class="text-link-btn">設為現在</button>
           </div>
           <input id="inputDateTime" type="datetime-local" required />
+        </div>
+
+        <!-- Amount -->
+        <div class="form-group amount-group">
+          <label for="inputAmount">金額</label>
+          <div id="amountInputWrap" class="amount-input-wrap" role="button" tabindex="0" aria-label="點擊輸入金額">
+            <span class="currency-prefix">$</span>
+            <input
+              id="inputAmount"
+              type="text"
+              inputmode="none"
+              readonly
+              placeholder="0"
+              required
+              autocomplete="off"
+            />
+          </div>
+          <div id="amountKeypad" class="amount-keypad hidden" role="group" aria-label="數字鍵盤">
+            <button type="button" class="kp-btn" data-kp="1">1</button>
+            <button type="button" class="kp-btn" data-kp="2">2</button>
+            <button type="button" class="kp-btn" data-kp="3">3</button>
+            <button type="button" class="kp-btn kp-action" data-kp="backspace" aria-label="退回一個">⌫</button>
+
+            <button type="button" class="kp-btn" data-kp="4">4</button>
+            <button type="button" class="kp-btn" data-kp="5">5</button>
+            <button type="button" class="kp-btn" data-kp="6">6</button>
+            <button type="button" class="kp-btn kp-action" data-kp="clear">清除</button>
+
+            <button type="button" class="kp-btn" data-kp="7">7</button>
+            <button type="button" class="kp-btn" data-kp="8">8</button>
+            <button type="button" class="kp-btn" data-kp="9">9</button>
+            <button type="button" class="kp-btn kp-confirm" data-kp="confirm">確定</button>
+
+            <button type="button" class="kp-btn" data-kp="0">0</button>
+            <button type="button" class="kp-btn" data-kp="00">00</button>
+            <button type="button" class="kp-btn" data-kp=".">.</button>
+          </div>
         </div>
 
         <!-- Single-select Categories -->

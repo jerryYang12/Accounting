@@ -152,7 +152,9 @@
     recordModal: document.getElementById('recordModal'),
     recordModalTitle: document.getElementById('recordModalTitle'),
     recordForm: document.getElementById('recordForm'),
+    amountInputWrap: document.getElementById('amountInputWrap'),
     inputAmount: document.getElementById('inputAmount'),
+    amountKeypad: document.getElementById('amountKeypad'),
     inputDateTime: document.getElementById('inputDateTime'),
     btnSetNow: document.getElementById('btnSetNow'),
     btnEditCatFromForm: document.getElementById('btnEditCatFromForm'),
@@ -739,9 +741,78 @@
   }
 
   // --- Record Modal ---
+  function openAmountKeypad() {
+    if (document.activeElement && document.activeElement !== document.body) {
+      document.activeElement.blur();
+    }
+    dom.amountKeypad.classList.remove('hidden');
+    dom.amountInputWrap.classList.add('is-active');
+  }
+
+  function closeAmountKeypad() {
+    dom.amountKeypad.classList.add('hidden');
+    dom.amountInputWrap.classList.remove('is-active');
+  }
+
+  function handleAmountKey(key) {
+    dom.formErrorMsg.classList.add('hidden');
+    let val = String(dom.inputAmount.value || '');
+
+    if (key === 'confirm') {
+      closeAmountKeypad();
+      return;
+    }
+    if (key === 'clear') {
+      dom.inputAmount.value = '';
+      return;
+    }
+    if (key === 'backspace') {
+      dom.inputAmount.value = val.slice(0, -1);
+      return;
+    }
+    if (key === '.') {
+      if (val.includes('.')) return;
+      dom.inputAmount.value = val ? `${val}.` : '0.';
+      return;
+    }
+
+    // Digits '0'-'9' or '00'
+    if (key === '00') {
+      if (!val || val === '0') {
+        dom.inputAmount.value = '0';
+        return;
+      }
+      if (val.includes('.')) {
+        const dec = val.split('.')[1] || '';
+        const remain = 2 - dec.length;
+        if (remain <= 0) return;
+        dom.inputAmount.value = val + '00'.slice(0, remain);
+        return;
+      }
+      if (val.length + 2 > 9) return;
+      dom.inputAmount.value = val + '00';
+      return;
+    }
+
+    if (/^[0-9]$/.test(key)) {
+      if (val === '0') {
+        dom.inputAmount.value = key;
+        return;
+      }
+      if (val.includes('.')) {
+        const dec = val.split('.')[1] || '';
+        if (dec.length >= 2) return;
+      } else if (val.length >= 9) {
+        return;
+      }
+      dom.inputAmount.value = val + key;
+    }
+  }
+
   function openRecordModal(recordId = null) {
     ui.editingRecordId = recordId;
     dom.formErrorMsg.classList.add('hidden');
+    closeAmountKeypad();
 
     if (recordId) {
       const rec = state.records.find((r) => r.id === recordId);
@@ -751,7 +822,7 @@
       ui.formSelectedCatIds = Array.isArray(rec.categoryIds) && rec.categoryIds.length > 0
         ? [rec.categoryIds[0]]
         : [];
-      dom.inputAmount.value = rec.amount;
+      dom.inputAmount.value = String(rec.amount);
       dom.inputDateTime.value = rec.dateTime;
       dom.inputNote.value = rec.note || '';
       dom.btnDeleteRecord.classList.remove('hidden');
@@ -771,10 +842,6 @@
     renderFormCategoryChips();
     renderFormNoteStickers();
     openModal(dom.recordModal);
-
-    setTimeout(() => {
-      if (!recordId) dom.inputAmount.focus();
-    }, 120);
   }
 
   function syncFormTypeUI() {
@@ -855,7 +922,7 @@
 
     if (!Number.isFinite(amount) || amount <= 0) {
       showFormError('請輸入大於 0 的金額');
-      dom.inputAmount.focus();
+      openAmountKeypad();
       return;
     }
     if (!dateTime) {
@@ -1443,6 +1510,9 @@
 
   function closeModal(el) {
     el.classList.add('hidden');
+    if (el === dom.recordModal) {
+      closeAmountKeypad();
+    }
   }
 
   // --- Event Binding ---
@@ -1580,8 +1650,45 @@
     dom.chartBreakdownList.addEventListener('click', handleChartHighlight);
 
     // Record Form events
+    dom.amountInputWrap.addEventListener('click', () => {
+      openAmountKeypad();
+    });
+
+    dom.inputAmount.addEventListener('focus', (e) => {
+      e.target.blur();
+      openAmountKeypad();
+    });
+
+    dom.amountKeypad.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-kp]');
+      if (!btn) return;
+      handleAmountKey(btn.dataset.kp);
+    });
+
+    // Support physical keyboard input while custom keypad is open
+    document.addEventListener('keydown', (e) => {
+      if (dom.recordModal.classList.contains('hidden')) return;
+      if (dom.amountKeypad.classList.contains('hidden')) return;
+      if (document.activeElement === dom.inputNote || document.activeElement === dom.inputDateTime) return;
+
+      if (/^[0-9]$/.test(e.key) || e.key === '.') {
+        e.preventDefault();
+        handleAmountKey(e.key);
+      } else if (e.key === 'Backspace') {
+        e.preventDefault();
+        handleAmountKey('backspace');
+      } else if (e.key === 'Delete') {
+        e.preventDefault();
+        handleAmountKey('clear');
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        handleAmountKey('confirm');
+      }
+    });
+
     document.querySelectorAll('.type-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
+        closeAmountKeypad();
         const nextType = btn.dataset.type;
         if (nextType === ui.formType) return;
         ui.formType = nextType;
@@ -1593,15 +1700,20 @@
       });
     });
 
+    dom.inputDateTime.addEventListener('focus', closeAmountKeypad);
+
     dom.btnSetNow.addEventListener('click', () => {
+      closeAmountKeypad();
       dom.inputDateTime.value = getLocalDateTimeValue(new Date());
     });
 
     dom.btnEditCatFromForm.addEventListener('click', () => {
+      closeAmountKeypad();
       openCategoryModal(ui.formType);
     });
 
     dom.btnEditStickersFromForm.addEventListener('click', () => {
+      closeAmountKeypad();
       const selectedCat = getSelectedFormCategory();
       const fallbackId = (state.categories[ui.formType] || [])[0]?.id || null;
       openCategoryModal('sticker', selectedCat ? selectedCat.id : fallbackId);
@@ -1610,19 +1722,30 @@
     dom.noteStickersContainer.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-note-sticker]');
       if (!btn) return;
+      closeAmountKeypad();
       const sticker = btn.dataset.noteSticker;
       const current = dom.inputNote.value.trim();
       const selectedCat = getSelectedFormCategory();
       const stickers = Array.isArray(selectedCat?.stickers) ? selectedCat.stickers : [];
 
-      if (!current || stickers.includes(current)) {
+      if (!current) {
         dom.inputNote.value = sticker;
-      } else if (!current.split(/\s+/).includes(sticker)) {
-        dom.inputNote.value = `${current} ${sticker}`;
+      } else if (current === sticker) {
+        dom.inputNote.value = '';
+      } else if (stickers.includes(current)) {
+        dom.inputNote.value = sticker;
+      } else {
+        const tokens = current.split(/\s+/);
+        if (tokens.includes(sticker)) {
+          dom.inputNote.value = tokens.filter((t) => t !== sticker).join(' ');
+        } else {
+          dom.inputNote.value = `${current} ${sticker}`;
+        }
       }
       renderFormNoteStickers();
-      dom.inputNote.focus();
     });
+
+    dom.inputNote.addEventListener('focus', closeAmountKeypad);
 
     dom.inputNote.addEventListener('input', () => {
       renderFormNoteStickers();
@@ -1631,6 +1754,7 @@
     dom.categoryChipsContainer.addEventListener('click', (e) => {
       const chip = e.target.closest('[data-chip-id]');
       if (!chip) return;
+      closeAmountKeypad();
       const id = chip.dataset.chipId;
       ui.formSelectedCatIds = [id];
       dom.formErrorMsg.classList.add('hidden');
