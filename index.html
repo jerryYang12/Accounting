@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0D9488" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="輕記帳" />
+  <title>輕記帳 — 清爽記帳本</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="header-row">
+        <button type="button" id="btnLedgerSwitch" class="ledger-pill" aria-label="切換記帳本">
+          <span class="ledger-name" id="currentLedgerName">日常記帳本</span>
+          <svg class="icon-chevron" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M5.5 7.5L10 12L14.5 7.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+
+        <div class="header-actions">
+          <button type="button" id="btnManageCategories" class="icon-btn" title="管理類別與貼紙" aria-label="管理類別與貼紙">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M4 7h16M4 12h10M4 17h13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              <circle cx="19" cy="12" r="2" fill="currentColor"/>
+            </svg>
+          </button>
+          <button type="button" id="btnBackupModal" class="icon-btn" title="資料備份與還原" aria-label="資料備份與還原">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 3v11m0 0l-4-4m4 4l4-4M4 16v2a3 3 0 003 3h10a3 3 0 003-3v-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Month Navigator -->
+      <div class="month-bar">
+        <button type="button" id="btnPrevMonth" class="month-nav-btn" aria-label="上個月">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M12.5 5L7.5 10L12.5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <button type="button" id="btnMonthPicker" class="month-label-btn" aria-label="選擇年份與月份">
+          <span id="currentMonthLabel">2026年 12月</span>
+          <svg class="icon-chevron-sm" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M6 8l4 4 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <button type="button" id="btnNextMonth" class="month-nav-btn" aria-label="下個月">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M7.5 5L12.5 10L7.5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <div id="offlineBanner" class="offline-banner hidden" role="status">
+        離線模式 · 資料將安全儲存在本機裝置
+      </div>
+    </header>
+
+    <!-- Main Scrollable Area -->
+    <main class="app-main">
+      <!-- Monthly Summary Card -->
+      <section class="summary-card" aria-label="本月收支總覽">
+        <div class="summary-metric">
+          <span class="metric-label">本月結餘</span>
+          <strong class="metric-value balance" id="summaryBalance">$0</strong>
+        </div>
+        <div class="summary-divider" aria-hidden="true"></div>
+        <div class="summary-metric">
+          <span class="metric-label">總支出</span>
+          <strong class="metric-value expense" id="summaryExpense">$0</strong>
+        </div>
+        <div class="summary-divider" aria-hidden="true"></div>
+        <div class="summary-metric">
+          <span class="metric-label">總收入</span>
+          <strong class="metric-value income" id="summaryIncome">$0</strong>
+        </div>
+      </section>
+
+      <!-- View: Transactions List -->
+      <section id="viewList" class="tab-view active" aria-label="記帳明細">
+        <div class="list-toolbar">
+          <div class="filter-pills" role="tablist" aria-label="篩選收支">
+            <button type="button" class="filter-pill active" data-filter="all">全部</button>
+            <button type="button" class="filter-pill" data-filter="expense">支出</button>
+            <button type="button" class="filter-pill" data-filter="income">收入</button>
+          </div>
+          <span class="record-count" id="recordCountLabel">0 筆</span>
+        </div>
+
+        <div id="dayGroupsContainer" class="day-groups"></div>
+
+        <div id="emptyStateList" class="empty-state hidden">
+          <div class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 64 64" fill="none">
+              <rect x="14" y="10" width="36" height="44" rx="8" stroke="currentColor" stroke-width="2.5"/>
+              <path d="M23 24h18M23 32h12M23 40h15" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <p class="empty-title">這個月還沒有記帳紀錄</p>
+          <p class="empty-sub">點擊下方「＋」開始記下第一筆花費或收入</p>
+        </div>
+      </section>
+
+      <!-- View: Monthly Charts -->
+      <section id="viewChart" class="tab-view" aria-label="月度消費比例圖表">
+        <div class="chart-card">
+          <div class="chart-controls">
+            <div class="segmented-sm" role="tablist" aria-label="圖表類型">
+              <button type="button" class="seg-sm-btn active" data-chart-type="expense">支出比例</button>
+              <button type="button" class="seg-sm-btn" data-chart-type="income">收入比例</button>
+            </div>
+            <button type="button" id="btnMultiMode" class="multi-mode-btn hidden" title="切換多類別金額計算方式">
+              多選均分
+            </button>
+          </div>
+
+          <div id="chartContent">
+            <div class="donut-wrapper">
+              <svg id="donutSvg" class="donut-svg" viewBox="0 0 220 220" role="img" aria-label="消費類別比例圓餅圖"></svg>
+              <div class="donut-center">
+                <span class="donut-center-label" id="donutCenterLabel">本月總支出</span>
+                <strong class="donut-center-value" id="donutCenterValue">$0</strong>
+                <span class="donut-center-sub" id="donutCenterSub">100%</span>
+              </div>
+            </div>
+
+            <p id="multiHintText" class="multi-hint hidden"></p>
+
+            <div id="chartBreakdownList" class="breakdown-list"></div>
+          </div>
+
+          <div id="emptyStateChart" class="empty-state hidden">
+            <div class="empty-icon" aria-hidden="true">
+              <svg viewBox="0 0 64 64" fill="none">
+                <circle cx="32" cy="32" r="20" stroke="currentColor" stroke-width="2.5" stroke-dasharray="6 5"/>
+                <path d="M32 12v20l14 14" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <p class="empty-title" id="emptyChartTitle">本月尚無支出紀錄</p>
+            <p class="empty-sub">新增記帳後，這裡會自動呈現各類別佔比</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav" aria-label="主導覽列">
+      <button type="button" class="nav-item active" data-tab="list">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>明細</span>
+      </button>
+
+      <button type="button" id="btnAddRecord" class="fab-add" aria-label="新增記帳">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>
+      </button>
+
+      <button type="button" class="nav-item" data-tab="chart">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M21 12A9 9 0 1112 3v9h9z" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M15 3.5A9 9 0 0120.5 9H15V3.5z" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>圖表</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Modal: Add / Edit Transaction -->
+  <div id="recordModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="recordModalTitle">
+    <div class="modal-sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <h2 id="recordModalTitle">新增記帳</h2>
+        <button type="button" class="close-btn" data-close-modal="recordModal" aria-label="關閉">✕</button>
+      </div>
+
+      <form id="recordForm" class="record-form" novalidate>
+        <!-- Type Switch: Expense / Income -->
+        <div class="type-toggle" role="radiogroup" aria-label="收支類型">
+          <button type="button" class="type-btn active" data-type="expense">支出</button>
+          <button type="button" class="type-btn" data-type="income">收入</button>
+        </div>
+
+        <!-- Amount -->
+        <div class="form-group amount-group">
+          <label for="inputAmount">金額</label>
+          <div class="amount-input-wrap">
+            <span class="currency-prefix">$</span>
+            <input
+              id="inputAmount"
+              type="number"
+              inputmode="decimal"
+              step="any"
+              min="0"
+              placeholder="0"
+              required
+              autocomplete="off"
+            />
+          </div>
+        </div>
+
+        <!-- Date & Time -->
+        <div class="form-group">
+          <div class="label-row">
+            <label for="inputDateTime">日期時間</label>
+            <button type="button" id="btnSetNow" class="text-link-btn">設為現在</button>
+          </div>
+          <input id="inputDateTime" type="datetime-local" required />
+        </div>
+
+        <!-- Single-select Categories -->
+        <div class="form-group">
+          <div class="label-row">
+            <label>消費類別</label>
+            <button type="button" id="btnEditCatFromForm" class="text-link-btn">編輯類別</button>
+          </div>
+          <div id="categoryChipsContainer" class="category-chips"></div>
+        </div>
+
+        <!-- Optional Note + Stickers -->
+        <div class="form-group">
+          <div class="label-row">
+            <label for="inputNote">備註 <span class="hint-inline">(選填)</span></label>
+            <button type="button" id="btnEditStickersFromForm" class="text-link-btn">編輯貼紙</button>
+          </div>
+          <input id="inputNote" type="text" maxlength="60" autocomplete="off" />
+          <div id="noteStickersContainer" class="note-stickers"></div>
+        </div>
+
+        <p id="formErrorMsg" class="form-error hidden" role="alert"></p>
+
+        <div class="form-actions">
+          <button type="button" id="btnDeleteRecord" class="btn-danger hidden">刪除</button>
+          <button type="submit" id="btnSaveRecord" class="btn-primary">儲存紀錄</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Ledger Switcher & Manager -->
+  <div id="ledgerModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="ledgerModalTitle">
+    <div class="modal-sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <h2 id="ledgerModalTitle">我的記帳本</h2>
+        <button type="button" class="close-btn" data-close-modal="ledgerModal" aria-label="關閉">✕</button>
+      </div>
+
+      <div id="ledgerListContainer" class="manage-list"></div>
+
+      <form id="addLedgerForm" class="inline-add-form">
+        <input id="inputNewLedgerName" type="text" maxlength="20" placeholder="輸入新記帳本名稱（如：旅遊、家庭）" autocomplete="off" />
+        <button type="submit" class="btn-primary-sm">新增</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Category Editor -->
+  <div id="categoryModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="categoryModalTitle">
+    <div class="modal-sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <h2 id="categoryModalTitle">管理類別與貼紙</h2>
+        <button type="button" class="close-btn" data-close-modal="categoryModal" aria-label="關閉">✕</button>
+      </div>
+
+      <div class="segmented-sm full-width" role="tablist" aria-label="切換管理項目">
+        <button type="button" class="seg-sm-btn active" data-edit-cat-type="expense">支出類別</button>
+        <button type="button" class="seg-sm-btn" data-edit-cat-type="income">收入類別</button>
+        <button type="button" class="seg-sm-btn" data-edit-cat-type="sticker">備註貼紙</button>
+      </div>
+
+      <div id="stickerCategoryPicker" class="sticker-cat-picker hidden" aria-label="選擇要管理貼紙的類別"></div>
+
+      <div id="editCategoryList" class="manage-list"></div>
+
+      <form id="addCategoryForm" class="inline-add-form">
+        <label id="newCategoryColorWrap" class="color-dot-picker lg" title="選擇類別顏色" aria-label="選擇新類別顏色">
+          <input id="inputNewCategoryColor" type="color" value="#0D9488" />
+        </label>
+        <input id="inputNewCategoryName" type="text" maxlength="12" placeholder="輸入新類別名稱..." autocomplete="off" />
+        <button type="submit" class="btn-primary-sm">新增</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Year / Month Picker -->
+  <div id="monthPickerModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="monthPickerTitle">
+    <div class="modal-sheet compact-sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <h2 id="monthPickerTitle">選擇年月</h2>
+        <button type="button" class="close-btn" data-close-modal="monthPickerModal" aria-label="關閉">✕</button>
+      </div>
+
+      <div class="year-stepper">
+        <button type="button" id="btnPickerPrevYear" class="month-nav-btn" aria-label="前一年">
+          <svg viewBox="0 0 20 20" fill="none"><path d="M12.5 5L7.5 10L12.5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <strong id="pickerYearLabel">2026 年</strong>
+        <button type="button" id="btnPickerNextYear" class="month-nav-btn" aria-label="後一年">
+          <svg viewBox="0 0 20 20" fill="none"><path d="M7.5 5L12.5 10L7.5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+
+      <div id="monthGrid" class="month-grid"></div>
+
+      <button type="button" id="btnJumpToday" class="btn-secondary-full">回到本月</button>
+    </div>
+  </div>
+
+  <!-- Modal: Backup & Restore -->
+  <div id="backupModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="backupModalTitle">
+    <div class="modal-sheet compact-sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <h2 id="backupModalTitle">資料儲存與備份</h2>
+        <button type="button" class="close-btn" data-close-modal="backupModal" aria-label="關閉">✕</button>
+      </div>
+      <p class="backup-desc">
+        所有記帳本、紀錄與自訂類別皆會自動儲存在您的裝置瀏覽器中。您也可以匯出備份檔，方便換手機或另存保存。
+      </p>
+      <div class="backup-actions">
+        <button type="button" id="btnExportJson" class="btn-primary">匯出備份 (JSON)</button>
+        <label class="btn-secondary-full file-import-btn">
+          匯入備份檔還原
+          <input id="inputImportJson" type="file" accept="application/json,.json" hidden />
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
