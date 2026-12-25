@@ -1472,6 +1472,41 @@ input[type="text"]:focus {
   z-index: 110;
 }
 
+#ledgerModal .modal-sheet,
+#categoryModal .modal-sheet {
+  height: 75dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#ledgerModal .sheet-handle,
+#ledgerModal .sheet-header,
+#categoryModal .sheet-handle,
+#categoryModal .sheet-header,
+#categoryModal .segmented-sm,
+#categoryModal .sticker-cat-picker {
+  flex-shrink: 0;
+}
+
+#ledgerModal .manage-list,
+#categoryModal .manage-list {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  margin-bottom: 0;
+  padding-bottom: 10px;
+}
+
+#ledgerModal .inline-add-form,
+#categoryModal .inline-add-form {
+  flex-shrink: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-light);
+}
+
 /* Month Picker Grid */
 .year-stepper {
   display: flex;
