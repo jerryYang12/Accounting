@@ -1475,7 +1475,9 @@ input[type="text"]:focus {
 }
 
 #ledgerModal .modal-sheet,
-#categoryModal .modal-sheet {
+#categoryModal .modal-sheet,
+#backupModal .modal-sheet,
+#infoModal .modal-sheet {
   height: 75dvh;
   display: flex;
   flex-direction: column;
@@ -1487,7 +1489,17 @@ input[type="text"]:focus {
 #categoryModal .sheet-handle,
 #categoryModal .sheet-header,
 #categoryModal .segmented-sm,
-#categoryModal .sticker-cat-picker {
+#categoryModal .sticker-cat-picker,
+#backupModal .sheet-handle,
+#backupModal .sheet-header,
+#infoModal .sheet-handle,
+#infoModal .sheet-header {
+  flex-shrink: 0;
+}
+
+#backupModal .backup-actions,
+#infoModal #btnCheckUpdate {
+  margin-top: auto;
   flex-shrink: 0;
 }
 
