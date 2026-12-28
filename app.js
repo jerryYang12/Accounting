@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = 'v1.0.28';
+  const APP_VERSION = 'v1.0.29';
   const STORAGE_KEY = 'qing_ledger_state_v1';
 
   const LEDGER_COLORS = [
